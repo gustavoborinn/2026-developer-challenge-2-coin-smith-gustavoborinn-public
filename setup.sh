@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -e
 
-###############################################################################
-# setup.sh — Install dependencies for Coin Smith (PSBT transaction builder)
-#
-# Add your install commands below (e.g., npm install, pip install, cargo build).
-# This script is run once before grading to set up the environment.
-###############################################################################
+echo "==> Installing dependencies..."
+npm install
 
+echo "==> Compiling TypeScript..."
+npx tsc
 
+echo "==> Copying static assets..."
+mkdir -p dist/web/public
+cp -r src/web/public/* dist/web/public/
 
-echo "Setup complete"
+echo "==> Done."
+echo "    Run ./cli.sh <fixture> to build a PSBT."
+echo "    Run ./web.sh to start the HTTP server."
