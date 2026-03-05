@@ -1,13 +1,3 @@
-/**
- * cli.ts — Interface de linha de comando para o builder.
- *
- * Uso: node dist/cli.js <fixture_path>
- *
- * Lê o fixture JSON, chama build(), escreve resultado em out/<basename>.json.
- * Logs vão para stderr — stdout permanece limpo.
- * Exit 0 em sucesso (ok=true), exit 1 em erro (ok=false ou exceção).
- */
-
 import fs from 'node:fs'
 import path from 'node:path'
 import { build } from './builder.js'
@@ -28,13 +18,12 @@ try {
   process.exit(1)
 }
 
-const result = build(raw)
+// build() é async — top-level await funciona em ESM (type: "module")
+const result = await build(raw)
 
-// Escrever resultado em out/<basename_sem_extensao>.json
 const basename = path.basename(fixturePath, '.json')
 fs.mkdirSync('out', { recursive: true })
-const outPath = path.join('out', `${basename}.json`)
-fs.writeFileSync(outPath, JSON.stringify(result, null, 2))
+fs.writeFileSync(path.join('out', `${basename}.json`), JSON.stringify(result, null, 2))
 
 if (result.ok) {
   console.error(`✓ ${basename}: ok — fee=${result.fee_sats} sats, vbytes=${result.vbytes}`)
