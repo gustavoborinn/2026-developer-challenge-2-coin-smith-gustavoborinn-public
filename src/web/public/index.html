@@ -170,7 +170,7 @@
 
     main {
       display: grid;
-      grid-template-columns: 340px 1fr 290px;
+      grid-template-columns: 200px 340px 1fr 290px;
       gap: 0;
       min-height: 0;
       padding: 16px 0
@@ -1207,8 +1207,121 @@
 
     @media(max-width:1100px) {
       main {
-        grid-template-columns: 300px 1fr 250px
+        grid-template-columns: 180px 300px 1fr 250px
       }
+    }
+
+    /* Fixtures panel */
+    .panel-fx {
+      padding-right: 14px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0
+    }
+
+    .fx-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 0
+    }
+
+    .fx-list::-webkit-scrollbar {
+      width: 3px
+    }
+
+    .fx-list::-webkit-scrollbar-track {
+      background: transparent
+    }
+
+    .fx-list::-webkit-scrollbar-thumb {
+      background: var(--border2);
+      border-radius: 3px
+    }
+
+    .fx-item {
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+      display: flex;
+      flex-direction: column;
+      gap: 2px
+    }
+
+    .fx-item:hover {
+      background: rgba(0, 212, 255, .05);
+      border-color: var(--border)
+    }
+
+    .fx-item.active {
+      background: rgba(0, 212, 255, .08);
+      border-color: var(--cyan2)
+    }
+
+    .fx-name {
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .fx-item.active .fx-name {
+      color: var(--cyan)
+    }
+
+    .fx-hint {
+      font-size: 8.5px;
+      font-family: var(--mono);
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .fx-loading {
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--muted);
+      text-align: center;
+      padding: 24px 0;
+      opacity: .5
+    }
+
+    .fx-err {
+      font-size: 9.5px;
+      font-family: var(--mono);
+      color: var(--red);
+      text-align: center;
+      padding: 16px 6px;
+      line-height: 1.6;
+      opacity: .8
+    }
+
+    .fx-reload {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 9px;
+      font-family: var(--mono);
+      padding: 5px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      width: 100%;
+      margin-top: 4px;
+      transition: all .15s
+    }
+
+    .fx-reload:hover {
+      color: var(--text);
+      border-color: var(--border2)
     }
   </style>
 </head>
@@ -1241,6 +1354,13 @@
       </div>
     </header>
     <main>
+      <div class="panel panel-fx">
+        <div class="plabel">fixtures</div>
+        <div class="fx-list" id="fxlist">
+          <div class="fx-loading">loading...</div>
+        </div>
+        <button class="fx-reload" onclick="loadFixtures()">&#8635; reload</button>
+      </div>
       <div class="panel panel-l">
         <div class="plabel">fixture.json</div>
         <div class="editor-wrap">
@@ -1367,11 +1487,21 @@
           '<div class="io-detail"><div class="io-detail-inner">' + detailHtml + '</div></div>' +
           '</div>'
       }
+      // FIX: after toggling a card, wait for the CSS transition (280ms) then redraw lines
       function toggleCard(id) {
         const card = document.getElementById(id); if (!card) return
         card.classList.toggle('expanded')
         const hint = card.querySelector('.io-expand-hint')
         if (hint) hint.textContent = card.classList.contains('expanded') ? 'click to collapse' : 'click to expand'
+        if (_lastResult) {
+          var start = performance.now()
+          var duration = 300
+          function animateLines() {
+            drawLines(_lastResult)
+            if (performance.now() - start < duration) requestAnimationFrame(animateLines)
+          }
+          requestAnimationFrame(animateLines)
+        }
       }
       function metaRow(key, val, cls) {
         const tip = META_TIPS[key] || ''
@@ -1472,7 +1602,63 @@
           c.addEventListener('mouseleave', function () { cr.querySelectorAll('.fline').forEach(function (l) { l.classList.remove('active') }) })
         })
       }
-      document.getElementById('tin').addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') doBuild() })
+      // ── Fixtures panel ──────────────────────────────────────────
+      let _activeFixture = null
+
+      async function loadFixtures() {
+        const list = el('fxlist')
+        list.innerHTML = '<div class="fx-loading"><span class="spin">&#8987;</span> loading...</div>'
+        try {
+          const res = await fetch('/api/fixtures')
+          if (!res.ok) throw new Error('HTTP ' + res.status)
+          const names = await res.json() // expects string[]
+          if (!names.length) {
+            list.innerHTML = '<div class="fx-err">No fixtures found.</div>'
+            return
+          }
+          list.innerHTML = names.map(function (name) {
+            const label = name.replace(/\.json$/, '')
+            return '<div class="fx-item" id="fx-' + name + '" onclick="selectFixture(\'' + name + '\')">' +
+              '<div class="fx-name">' + label + '</div>' +
+              '<div class="fx-hint">.json</div>' +
+              '</div>'
+          }).join('')
+        } catch (e) {
+          list.innerHTML = '<div class="fx-err">Could not reach /api/fixtures<br><br>Add this to server.ts:<br><br>' +
+            'app.get("/api/fixtures", (_, res) => {<br>' +
+            '&nbsp;&nbsp;const f = fs.readdirSync("./fixtures")<br>' +
+            '&nbsp;&nbsp;&nbsp;&nbsp;.filter(f => f.endsWith(".json"));<br>' +
+            '&nbsp;&nbsp;res.json(f);<br>' +
+            '});</div>'
+        }
+      }
+
+      async function selectFixture(name) {
+        if (_activeFixture) {
+          const prev = el('fx-' + _activeFixture)
+          if (prev) prev.classList.remove('active')
+        }
+        _activeFixture = name
+        const item = el('fx-' + name)
+        if (item) {
+          item.classList.add('active')
+          item.querySelector('.fx-hint').textContent = 'loading...'
+        }
+        try {
+          const res = await fetch('/fixtures/' + name)
+          if (!res.ok) throw new Error('HTTP ' + res.status)
+          const json = await res.json()
+          el('tin').value = JSON.stringify(json, null, 2)
+          el('tin').classList.remove('invalid')
+          if (item) item.querySelector('.fx-hint').textContent = '.json'
+        } catch (e) {
+          if (item) item.querySelector('.fx-hint').textContent = 'error loading'
+          el('tin').classList.add('invalid')
+        }
+      }
+
+      loadFixtures()
+      // ────────────────────────────────────────────────────────────
       window.addEventListener('resize', function () { if (_lastResult) drawLines(_lastResult) })
       const _orig = renderResult
       window.renderResult = function (r) { _lastResult = r; _orig(r) }
