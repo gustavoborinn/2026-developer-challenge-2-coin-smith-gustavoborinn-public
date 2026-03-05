@@ -1459,7 +1459,7 @@
           el('ftm').textContent = 'built in ' + Math.round(performance.now() - t0) + 'ms'
           renderResult(result)
         } catch { showErr({ code: 'NETWORK_ERROR', message: 'Could not reach server' }) }
-        finally { building = false; btn.disabled = false; el('bico').textContent = '&#9889;'; el('btxt').textContent = 'Build PSBT' }
+        finally { building = false; btn.disabled = false; el('bico').innerHTML = '&#9889;'; el('btxt').textContent = 'Build PSBT' }
       }
       function showErr(err) {
         el('fempty').style.display = 'none'; el('fcon').style.display = 'flex'
