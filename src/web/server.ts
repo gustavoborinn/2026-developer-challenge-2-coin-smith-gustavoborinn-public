@@ -26,7 +26,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
 
 // Middleware
-app.use(express.json())
+app.use(express.json({ limit: '10mb' }))
 
 // Servir arquivos estáticos da pasta public (ao lado de server.ts após build)
 const publicDir = path.join(__dirname, 'public')
